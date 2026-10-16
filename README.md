@@ -9,3 +9,12 @@ We plan to integrate disparate data sources to provide decision-makers with the 
 4. U.S. Census Bureau, ACS Table DP05 (Demographic and Housing Estimates)
 5. U.S. Census Bureau, ACS Table S2201 (Food Stamps/SNAP)
 6. CDC PLACES, County Data
+
+## Setup
+
+Requires Python 3.13.2
+
+1. Clone the repo and open it in VS Code.
+2. Create the environment: `python3 -m venv .venv`
+3. Activate it: `source .venv/bin/activate` (macOS/Linux) or `.venv\Scripts\activate` (Windows)
+4. Install dependencies: `pip install -r requirements.txt`
