@@ -92,7 +92,12 @@ build/tableau/   (gitignored: Explorer_*.csv, State_Summary.csv, *.hyper)
         │  python src/package_workbook.py
         ▼
 Food_Need_Explorer_v3.twbx   Data/Extracts/*.hyper + Data/csv/*.csv (relative paths only)
+        │  python src/migrations/m0NN_*.py   (one-time workbook edits, in order)
+        ▼
+Food_Need_Explorer_v3.twbx   (sheets, calculations, dashboard)
 ```
+
+Migrations applied: `m002_map_population_group.py` (Dec 4). Changes Prince makes by hand in Tableau are saved straight into the `.twbx`, so they are not in any script; the commit history is the record of those.
 
 | Workbook data source | Extract | Built from | Rows |
 |---|---|---|---|
@@ -121,14 +126,16 @@ Food_Need_Explorer_v3.twbx   Data/Extracts/*.hyper + Data/csv/*.csv (relative pa
 
 ## 7. Plan and status
 
-**Section 1: Geographic overview (choropleth)**: in progress
-- [ ] Replace the Food Need Score with the MMG food insecurity rate.
-- [ ] Five fixed bands: <12%, 12–15%, 15–18%, 18–21%, ≥21% (US rate 15.1%). Fixed bands keep their meaning when filtering to one state.
-- [ ] One "Population group" parameter: Overall · Age: Children · Race/ethnicity: Black / Hispanic-Latino / White non-Hispanic. Area and State filters combine with any group. No age × race combinations (the data does not exist).
-- [ ] Counties without a published estimate shown grey as "Estimate not published".
-- [ ] Caption naming the groups that are only available at state/national level (seniors, older adults, Asian, Native American, NHPI).
-- [ ] Colour scale across groups: recommended one shared scale so switching groups shows the disparities (pending Prince's confirmation).
+**Section 1: Geographic overview (choropleth)**: built Dec 4 (`src/migrations/m002_map_population_group.py`), awaiting Tableau check
+- [x] Replace the Food Need Score with the MMG food insecurity rate.
+- [x] One "Population group" parameter: Overall · Age: Children · Race/ethnicity: Black / Hispanic/Latino / White, non-Hispanic. Area and State filters combine with any group. No age × race combinations (the data does not exist).
+- [x] One shared scale, seven fixed 5-point bands: 0–10%, 10–15%, 15–20%, 20–25%, 25–30%, 30–35%, 35% or more (OrRd palette). Fixed bands keep their meaning when filtering to one state or switching groups. (Supersedes the earlier five-band proposal, which saturated for Black and Hispanic rates.)
+- [x] Counties without a published estimate shown grey as "Estimate not published".
+- [x] Footnote naming the groups that are only available at state/national level (seniors, older adults, Asian, Native American, NHPI); Need Score footnote removed.
+- [x] Tooltip: county, selected group's rate (or "Estimate not published"), overall and child rates, poverty, median income.
+- [ ] Known trade-off: on the shared scale the Overall map uses mainly three light bands (10–25%), so its regional contrast is lower than a scale fitted to overall rates alone.
 - [ ] Fix map framing; decide on Alaska/Hawaii insets.
+- [ ] Other sheets still use the Need Score (Priority Ranking, state rollups, cards): handled in later sections.
 
 **Data foundation (needed before or with Section 1)**
 - [x] Rebuild all six data sources as packaged extracts from `data/csv/` + MMG 2026 race columns, via scripts in `src/` (Dec 4). **Awaiting open-test in Tableau Desktop Public Edition.**
@@ -148,3 +155,5 @@ Food_Need_Explorer_v3.twbx   Data/Extracts/*.hyper + Data/csv/*.csv (relative pa
 | 2026-12-04 | Repo is the single source of truth; v2_Lingling committed as v3 baseline | Replace the Google Drive hand-offs |
 | 2026-12-04 | Rebuild every workbook data source from repo files with scripts; keep the existing field names | Reproducible and portable without breaking existing sheets |
 | 2026-12-04 | Save the county polygons to the repo as a CSV | They existed only inside a teammate's extract |
+| 2026-12-04 | One shared colour scale across population groups, 7 bands of 5 points | Switching groups shows the gaps between groups directly; equal-width bands are easy to read |
+| 2026-12-04 | Workbook edits are scripted in `src/migrations/` and refuse to run twice | Each change is reviewable and repeatable; protects against double application |
