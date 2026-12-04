@@ -106,8 +106,23 @@ def declare_new_columns(block: str, hyper_cols: list[tuple[str, str]]) -> tuple[
     block = block[:second] + ext_recs.lstrip() + "          " + block[second:]
     # Field definitions (captions, roles)
     anchor = "<aliases enabled='yes' />\n"
+    if anchor not in block:
+        raise ValueError("Could not find where to declare new fields (<aliases> element missing)")
     block = block.replace(anchor, anchor + col_elems, 1)
     return block, [c for c, _ in missing]
+
+
+def add_missing_captions(block: str) -> tuple[str, list[str]]:
+    """Give already-declared pipeline fields their display name if they lack one (repairs earlier runs)."""
+    fixed = []
+    for col, caption in CAPTIONS.items():
+        if f"<remote-name>{col}</remote-name>" in block and f"name='[{col}]'" not in block:
+            elem = (f"      <column caption='{caption}' datatype='real' default-format='n#,##0.0' "
+                    f"name='[{col}]' role='measure' type='quantitative' />\n")
+            anchor = "<aliases enabled='yes' />\n"
+            block = block.replace(anchor, anchor + elem, 1)
+            fixed.append(col)
+    return block, fixed
 
 
 def main() -> None:
@@ -115,8 +130,11 @@ def main() -> None:
         sys.exit(f"Missing {WORKBOOK}")
     with zipfile.ZipFile(WORKBOOK) as z:
         twb_member = next(n for n in z.namelist() if n.endswith(".twb") and "/" not in n)
-        twb = z.read(twb_member).decode("utf-8")
+        raw = z.read(twb_member).decode("utf-8")
         old_files = z.namelist()
+    # Tableau may save the .twb with Windows line endings; edit with \n and restore on write
+    crlf = "\r\n" in raw
+    twb = raw.replace("\r\n", "\n")
 
     for ds, (hyper, csvs) in DATASOURCES.items():
         start = twb.find(f"name='{ds}' version=")
@@ -134,6 +152,8 @@ def main() -> None:
         tables = hyper_columns(BUILD / hyper)
         if list(tables) == ["Extract"]:
             block, added = declare_new_columns(block, tables["Extract"])
+            block, captioned = add_missing_captions(block)
+            added += [f"{c} label" for c in captioned]
         twb = twb[:start] + block + twb[end:]
         print(f"{ds:<11} -> Data/Extracts/{hyper}" + (f"  (+ {', '.join(added)})" if added else ""))
 
@@ -145,14 +165,16 @@ def main() -> None:
     shutil.copy2(WORKBOOK, backup)
     tmp = WORKBOOK.with_suffix(".tmp")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr(TWB_NAME, twb.encode("utf-8"))
+        z.writestr(TWB_NAME, (twb.replace("\n", "\r\n") if crlf else twb).encode("utf-8"))
         for ds, (hyper, csvs) in DATASOURCES.items():
             z.write(BUILD / hyper, f"Data/Extracts/{hyper}")
             for csv in csvs:
                 z.write(BUILD / csv, f"Data/csv/{csv}")
     tmp.replace(WORKBOOK)
     backup.unlink()
-    print(f"Wrote {WORKBOOK.name}; dropped old members: {[n for n in old_files if n != twb_member]}")
+    with zipfile.ZipFile(WORKBOOK) as z:
+        dropped = [n for n in old_files if n != twb_member and n not in z.namelist()]
+    print(f"Wrote {WORKBOOK.name}" + (f"; removed old members: {dropped}" if dropped else ""))
 
 
 if __name__ == "__main__":
