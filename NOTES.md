@@ -1,0 +1,120 @@
+# Project Notes: Food Insecurity Dashboard
+
+Running record of how this project was built, what was checked, what was decided, and what is left. Newest decisions go in the Decision Log at the bottom.
+
+**Deliverable:** one Tableau packaged workbook, `Food_Need_Explorer_v3.twbx` (repo root).
+**Audience:** policymakers, community leaders, donors (non-technical readers).
+**Mission:** combine county-level food insecurity, poverty, income, SNAP, demographic and health data in one place, so decision-makers can see where food insecurity is most severe and which communities are affected disproportionately.
+
+---
+
+## 1. History
+
+| Phase | What happened |
+|---|---|
+| Concept | Original wireframe: national map with demographic filters → summary box → top 3 / bottom 3 counties with their profiles → two-county comparison → idea of "weighted criteria". |
+| Data collection | Raw files placed in `data/` (Feeding America Map the Meal Gap, ACS tables S1701, S1901, S2201, DP05). |
+| Data wrangling | One teammate joined the sources by FIPS and produced the CSVs in `data/csv/`. **The wrangling code is not in the repo.** |
+| Workbook build | Teammates built separate `.twbx` files and shared them through Google Drive instead of git. The last version (`Food_Need_Explorer_v2_Lingling.twbx`) was renamed `Food_Need_Explorer_v3.twbx` and committed here as the baseline. |
+| TA feedback | Expand toward ~10–15 charts built around what analysts need (age, income, etc.), more interactive parameters, and a stronger report-like presentation. Our reading: more analytical depth and meaningful interaction, not just more charts. |
+| Final stage (Dec 2026) | Prince is integrating and finalizing the workbook, with Claude as technical/analytical collaborator. |
+
+---
+
+## 2. Data sources
+
+| Source | Raw file(s) in repo | Geography and years |
+|---|---|---|
+| Feeding America, Map the Meal Gap (MMG) | `data/food_insecurity/MMG2011…MMG2026*.xlsx` | County, congressional district, state. MMG 2025 release = 2019–2023 (revised series); MMG 2026 release = 2024 |
+| ACS S1701 poverty | `data/poverty/<year>/` | 1-yr and 5-yr, 2020–2024 |
+| ACS S1901 income | `data/income/<year>/` | 1-yr and 5-yr, 2020–2024 |
+| ACS S2201 SNAP | `data/supplemental_nutrition/<year>/` | 1-yr and 5-yr, 2020–2024 |
+| ACS DP05 demographics | `data/demographics/<year>/` | 1-yr and 5-yr, 2020–2024 |
+| CDC PLACES (county) | **not in repo** (`data/health/` is empty) | 2023 data (2022 for some measures) |
+| County boundary polygons | **not in repo** (only inside the workbook extract) | Census 2024 counties, incl. Connecticut planning regions |
+
+### What MMG 2026 offers by geography (verified against the file)
+- **County:** overall rate (3,142 counties), child rate (3,142), White non-Hispanic (3,082, 98%), Hispanic any race (1,860, 59%), Black (1,478, 47%), share of food insecure above/below SNAP threshold, cost per meal, budget shortfall.
+- **State and metro only:** seniors 60+, older adults 50–59.
+- **National only:** Asian, Native American, Native Hawaiian/Pacific Islander.
+- **No age × race/ethnicity estimates** (e.g., "Black children") at any local level.
+
+---
+
+## 3. Wrangled CSVs (`data/csv/`): what they are
+
+| File | Rows | Grain | Contents |
+|---|---|---|---|
+| `County_Profile.csv` | 3,144 | 1 row per county (50 states + DC), 2024 snapshot | 64 columns: MMG 2024 rates, ACS 2020–2024 5-yr economics, CDC PLACES health and social needs, 2020→2024 change columns, plus **teammate-derived scores** (Food Need Score, Need Tier, Hidden Need, Priority Quadrant, Primary Pressure, Suggested Action) |
+| `County_Trend.csv` | 16,108 | county × year, 2020–2024 | MMG rate and counts per year joined to the matching ACS 5-yr period (2020 ↔ 2016–2020 … 2024 ↔ 2020–2024). Incomes converted to 2024 dollars. Includes Puerto Rico and both old and new Connecticut geographies |
+| `Health_Social_Needs.csv` | 114,609 | county × CDC PLACES measure (long format) | 40 measures in 7 groups: social needs, diet-related disease, disability, health outcomes, risk behaviours, health status, prevention. Includes confidence intervals, US rate, national percentile |
+| `Population_Breakdown.csv` | 99,882 | county × dimension × category (long format), 2024 | Age (18 bands), race/ethnicity (8 groups), household income (10 bands), from ACS 2024 5-yr |
+| `State_Summary.csv` | 260 | state × year, 2020–2024 | State economics + MMG state rates incl. senior and older-adult rates; need-tier rollups (2024 only) |
+
+### Why the map shows only 2024 when we have 2020 data
+This is by design and is not a failed join. The multi-year data lives in `County_Trend.csv` (all five years). `County_Profile.csv` is the 2024 snapshot that feeds the map, with 2020→2024 change columns.
+
+---
+
+## 4. Validation audit (Dec 4, 2026)
+
+Checked in the repo against the raw files.
+
+**Passed**
+- FIPS: all 5-digit strings with leading zeros kept; unique in the profile.
+- MMG overall food insecurity rate in `County_Trend.csv` matches the raw MMG files **exactly for every year 2020–2024**.
+- ACS poverty rate, % households on SNAP, and household counts match the raw S1701 and S2201 5-yr files for all 3,221–3,222 counties each year (differences ≤ 0.1 pt from rounding).
+- Median household income adjusted to 2024 dollars with a single factor per year (2020 ×1.212, 2021 ×1.158, 2022 ×1.072, 2023 ×1.030), consistent with CPI-U.
+- `County_Profile.csv` 2024 values equal the 2024 rows of `County_Trend.csv`.
+- Population breakdown percentages sum to 100% (±0.4, rounding) per county and dimension.
+
+**Problems and caveats**
+1. **The workbook is not portable (blocking).** In `Food_Need_Explorer_v3.twbx`, the `Explorer_Profile` and `State_Summary` data sources point to CSV files in a teammate's Downloads folder. Only a temporary cache is packaged. Tableau may ask for the missing files on open. The other four sources are packaged extracts, but they come from `Explorer_*.csv` files (renamed, slimmed versions of the CSVs above) that are not in the repo.
+2. **No wrangling code.** The CSVs cannot be regenerated, and the derived scores cannot be fully documented.
+3. **The Food Need Score is not comparable across counties.** It was reverse-engineered as 40% food insecurity percentile + 35% economic vulnerability + 25% social hardship. 11 whole states have no CDC social-needs data (CO, FL, KY, OR, PA, SD, TN, TX, VT, WA, WY; 844 counties). For those, the score silently switches to about 53/47 food insecurity/economics. The Need Tier, the state "Elevated/High Need" rollups, Priority Quadrant and Hidden Need all inherit this.
+4. **Prescriptive fields have no documented rules.** `Suggested Action` ("Expand core food distribution capacity", "Food-as-medicine…") and `Primary Pressure` come from undocumented rules. Don't present them as recommendations unless the rules can be stated.
+5. **Mixed MMG releases in the trend.** 2020–2023 come from the MMG 2025 revised series; 2024 comes from MMG 2026. Check MMG's guidance on comparing across releases before drawing a 2023→2024 change.
+6. **Overlapping ACS 5-yr periods.** Consecutive 5-yr estimates share 4 of 5 years, so year-to-year ACS changes are heavily smoothed. The profile's change columns compare 2016–2020 with 2020–2024 (one overlapping year), which is the more defensible comparison.
+7. **Two food insecurity measures exist.** MMG (all ages, modeled) and CDC PLACES adult food insecurity (survey-based, 2,300 counties) correlate at r = 0.70. Label which is used wherever one appears.
+8. **MMG county rates are modeled from poverty, unemployment, income, homeownership, disability, etc.** Part of any FI–poverty or FI–income relationship is built in, so don't present such charts as discoveries.
+9. **Geography edge cases.** Puerto Rico is in the trend and state files but not the profile/map (MMG covers PR for 2023 only). Connecticut switched from 8 counties to 9 planning regions in 2022, so CT county trends break at 2022. Missing MMG rates: 2 Hawaii counties and 1 Texas county.
+
+---
+
+## 5. Working method
+
+- **Single source of truth:** `Food_Need_Explorer_v3.twbx` in the repo root. One person edits per round and never edits in parallel.
+- **Round trip:** Claude edits the workbook (data extracts, calculated fields, parameters, colours, tooltips) → saves to the repo → Prince opens in Tableau Desktop Public Edition (saves locally), does layout work by hand, and saves → uploads screenshots to the claude.ai project → Claude re-reads the saved file from the repo before the next edit.
+- **Commits:** after each round whose workbook opens cleanly, so any version can be restored. `.twbx` diffs are not readable, so commit messages must say what changed.
+- **Data prep scripts** go in `src/` so extracts can be rebuilt from `data/`.
+- Workbook last saved with Tableau 2026.3. A version mismatch is the first thing to check if it won't open.
+
+---
+
+## 6. Plan and status
+
+**Section 1: Geographic overview (choropleth)**: in progress
+- [ ] Replace the Food Need Score with the MMG food insecurity rate.
+- [ ] Five fixed bands: <12%, 12–15%, 15–18%, 18–21%, ≥21% (US rate 15.1%). Fixed bands keep their meaning when filtering to one state.
+- [ ] One "Population group" parameter: Overall · Age: Children · Race/ethnicity: Black / Hispanic-Latino / White non-Hispanic. Area and State filters combine with any group. No age × race combinations (the data does not exist).
+- [ ] Counties without a published estimate shown grey as "Estimate not published".
+- [ ] Caption naming the groups that are only available at state/national level (seniors, older adults, Asian, Native American, NHPI).
+- [ ] Colour scale across groups: recommended one shared scale so switching groups shows the disparities (pending Prince's confirmation).
+- [ ] Fix map framing; decide on Alaska/Hawaii insets.
+
+**Data foundation (needed before or with Section 1)**
+- [ ] Rebuild all six data sources as packaged extracts from `data/csv/` + MMG 2026 race columns, via a script in `src/`. Fixes the portability problem.
+- [ ] Remove or relabel everything derived from the Food Need Score (tiers, state rollups, quadrant, hidden need, suggested action).
+
+**Later sections** (to be redesigned): high vs. low food insecurity county characteristics, relationships between indicators, county comparison, simplified priority ranking.
+
+---
+
+## 7. Decision log
+
+| Date | Decision | Reason |
+|---|---|---|
+| 2026-12-04 | Drop the Food Need Score from the map | Undocumented composite whose formula changes for 11 states; percentile units are not interpretable |
+| 2026-12-04 | Map the MMG food insecurity rate in five fixed bands | Transparent, defensible, readable by non-technical users |
+| 2026-12-04 | Single Population group selector, not separate age and race filters | MMG publishes no age × race estimates; separate filters would imply data that doesn't exist |
+| 2026-12-04 | Repo is the single source of truth; v2_Lingling committed as v3 baseline | Replace the Google Drive hand-offs |
