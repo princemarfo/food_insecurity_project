@@ -185,9 +185,11 @@ def edit(twb: str) -> str:
                      PALETTE, "palette")
     w = replace_once(w, "              <color column='[county_map].[avg:NeedScore:qk]' />\n",
                      "              <color column='[county_map].[none:RateBand:nk]' />\n", "color enc")
-    w = replace_once(w, "              <tooltip column='[county_map].[avg:FoodRate:qk]' />\n",
-                     "              <tooltip column='[county_map].[none:PopGroupRateLabel:nk]' />\n"
-                     "              <tooltip column='[county_map].[avg:FoodRate:qk]' />\n", "tooltip enc")
+    # The label is a text dimension: it goes on Detail (one value per county), not the Tooltip shelf,
+    # where Tableau would have to wrap it in ATTR() and rejects it. The custom tooltip can still show it.
+    w = replace_once(w, "              <lod column='[county_map].[none:FIPS:nk]' />\n",
+                     "              <lod column='[county_map].[none:FIPS:nk]' />\n"
+                     "              <lod column='[county_map].[none:PopGroupRateLabel:nk]' />\n", "label on detail")
     w = replace_once(w, "            </encodings>\n            <style>", "            </encodings>\n" + TOOLTIP + "            <style>", "tooltip text")
     twb = twb[:s] + w + twb[e:]
 
