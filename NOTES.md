@@ -145,7 +145,14 @@ Migrations applied: `m002_map_population_group.py`, `m003_map_band_palette.py`, 
 **Teammate dashboards merged (Dec 4)** (`src/migrations/m004_add_safety_net_and_bars_strips.py`), awaiting Tableau check
 - [x] Copied *Safety Net – Who Is Reached* and *Priority Ranking – Bars and Strips* (12 sheets, 2 parameters, 72 profile calculated fields, 5 dashboard actions) from the team's `Project Management/Food_Need_Explorer_Combined.twbx` (not in the repo; pass its path to the script). Existing sheets and data sources unchanged; v3's default priority weights kept.
 
-**Later sections** (to be redesigned): high vs. low food insecurity county characteristics, relationships between indicators, county comparison, simplified priority ranking.
+**Section 06: Compare two counties**: designed Dec 4, handed to a teammate to build in Tableau
+- Spec and prompt: `docs/prompts/section06_compare_counties.md`; mockups: `docs/mockups/section06/`.
+- Data: `data/csv/compare/*.csv` from `src/build_compare_data.py` (one file per chart, 3,144 counties).
+- Five views, in order: (1) overview dot plot of 11 indicators on need-oriented national percentiles with real values as labels; (2) food insecurity by group (2024) + 2020–2024 trend vs median county; (3) who lives there (age / race-ethnicity / household income, switched by the existing "Population breakdown" parameter); (4) food assistance reach (SNAP eligibility of food-insecure residents; SNAP receipt among households below poverty); (5) eight CDC adult health and social-needs measures with 95% CIs and U.S. rate.
+- Decisions: percentiles, not real units, for the overview; "poor households not on SNAP" is the coverage-gap measure, and "% households on SNAP" is not treated as need; A/B colours #3d405b / #b5838d, references grey; no link from the section-01 map (too far apart on the page).
+- Findings while building: the team's "Children (0-17)" age group is actually 0–14 (ACS bands); the County A/B parameters contain a broken value "Dou00f1a Ana County, NM"; MMG's "% food insecure above SNAP threshold" is consistent across releases overall (r = 0.89, 2023 vs 2024) but swings by >30 points for about 25 small counties (Greene, AL: 32% → 76%), so it is labelled as modeled and unstable for small counties.
+
+**Other later sections** (to be redesigned): high vs. low food insecurity county characteristics, relationships between indicators, county comparison, simplified priority ranking.
 
 ---
 
