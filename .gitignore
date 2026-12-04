@@ -224,3 +224,6 @@ __marimo__/
 
 # Temporary Office files
 ~$*
+
+# Tableau autosave/recovery files
+*.twbr
