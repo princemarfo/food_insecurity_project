@@ -30,8 +30,8 @@ Running record of how this project was built, what was checked, what was decided
 | ACS S1901 income | `data/income/<year>/` | 1-yr and 5-yr, 2020–2024 |
 | ACS S2201 SNAP | `data/supplemental_nutrition/<year>/` | 1-yr and 5-yr, 2020–2024 |
 | ACS DP05 demographics | `data/demographics/<year>/` | 1-yr and 5-yr, 2020–2024 |
-| CDC PLACES (county) | **not in repo** (`data/health/` is empty) | 2023 data (2022 for some measures) |
-| County boundary polygons | **not in repo** (only inside the workbook extract) | Census 2024 counties, incl. Connecticut planning regions |
+| CDC PLACES (county), 2025 release | `data/health/PLACES__Local_Data_for_Better_Health,_County_Data,_2025_release_20261014.csv` | 2023 data (2022 for some measures). Social-needs measures cover 40 states + DC |
+| County boundary polygons | `data/csv/County_Map_Polygons.csv` (exported from the team's workbook extract; original download not in repo) | Census 2024 counties, incl. Connecticut planning regions; 3,144 counties, 3,230 rings |
 
 ### What MMG 2026 offers by geography (verified against the file)
 - **County:** overall rate (3,142 counties), child rate (3,142), White non-Hispanic (3,082, 98%), Hispanic any race (1,860, 59%), Black (1,478, 47%), share of food insecure above/below SNAP threshold, cost per meal, budget shortfall.
@@ -67,10 +67,11 @@ Checked in the repo against the raw files.
 - Median household income adjusted to 2024 dollars with a single factor per year (2020 ×1.212, 2021 ×1.158, 2022 ×1.072, 2023 ×1.030), consistent with CPI-U.
 - `County_Profile.csv` 2024 values equal the 2024 rows of `County_Trend.csv`.
 - Population breakdown percentages sum to 100% (±0.4, rounding) per county and dimension.
+- `Health_Social_Needs.csv` matches the raw CDC PLACES 2025 release (crude prevalence, confidence limits, data year) for 99.97% of rows; the remaining 33 rows have no match in the raw file.
 
 **Problems and caveats**
-1. **The workbook is not portable (blocking).** In `Food_Need_Explorer_v3.twbx`, the `Explorer_Profile` and `State_Summary` data sources point to CSV files in a teammate's Downloads folder. Only a temporary cache is packaged. Tableau may ask for the missing files on open. The other four sources are packaged extracts, but they come from `Explorer_*.csv` files (renamed, slimmed versions of the CSVs above) that are not in the repo.
-2. **No wrangling code.** The CSVs cannot be regenerated, and the derived scores cannot be fully documented.
+1. ~~The workbook is not portable.~~ **Resolved Dec 4, 2026** (see §5). Correction to the first audit: the profile and state tables *were* packaged, as a two-table extract stored under a temporary filename (`Data/tableau-temp/#TableauTemp_….hyper`). Every text connection still pointed at a teammate's laptop, and the extracts were built from `Explorer_*.csv` files that were never in the repo.
+2. **No wrangling code for `data/csv/`.** The five team CSVs cannot be regenerated from raw files, and the derived scores cannot be fully documented. (The step from `data/csv/` to the workbook is now reproducible; see §5.)
 3. **The Food Need Score is not comparable across counties.** It was reverse-engineered as 40% food insecurity percentile + 35% economic vulnerability + 25% social hardship. 11 whole states have no CDC social-needs data (CO, FL, KY, OR, PA, SD, TN, TX, VT, WA, WY; 844 counties). For those, the score silently switches to about 53/47 food insecurity/economics. The Need Tier, the state "Elevated/High Need" rollups, Priority Quadrant and Hidden Need all inherit this.
 4. **Prescriptive fields have no documented rules.** `Suggested Action` ("Expand core food distribution capacity", "Food-as-medicine…") and `Primary Pressure` come from undocumented rules. Don't present them as recommendations unless the rules can be stated.
 5. **Mixed MMG releases in the trend.** 2020–2023 come from the MMG 2025 revised series; 2024 comes from MMG 2026. Check MMG's guidance on comparing across releases before drawing a 2023→2024 change.
@@ -81,7 +82,34 @@ Checked in the repo against the raw files.
 
 ---
 
-## 5. Working method
+## 5. Data pipeline into the workbook
+
+```
+data/csv/*.csv  +  data/food_insecurity/MMG2026_2024_Data_To_Share.xlsx
+        │  python src/build_extracts.py
+        ▼
+build/tableau/   (gitignored: Explorer_*.csv, State_Summary.csv, *.hyper)
+        │  python src/package_workbook.py
+        ▼
+Food_Need_Explorer_v3.twbx   Data/Extracts/*.hyper + Data/csv/*.csv (relative paths only)
+```
+
+| Workbook data source | Extract | Built from | Rows |
+|---|---|---|---|
+| `county_map` (County boundaries · Census 2024) | `county_map.hyper` | polygons + profile attributes + MMG 2026 race/ethnicity rates | 55,447 vertices |
+| `profile` (County profile · 2024) | `profile.hyper`, 2 tables related on State | `County_Profile.csv` (renamed/slimmed) + `State_Summary.csv` | 3,144 + 260 |
+| `trend` (County trends · 2020–2024) | `trend.hyper` | `County_Trend.csv` minus Puerto Rico and pre-2022 CT counties | 15,702 |
+| `health` (CDC adult health) | `health.hyper` | `Health_Social_Needs.csv`, 5 measures: Obesity, Diabetes, General Health, Housing Insecurity, Transportation Barriers | 13,469 |
+| `population` (Population composition · 2024) | `population.hyper` | `Population_Breakdown.csv` minus Puerto Rico | 97,464 |
+
+- **Reproduction check (Dec 4, 2026):** all six rebuilt tables equal the team's original extracts value for value, with identical column types. The workbook's field names (`FoodRate`, `NeedScore`, …) are kept so existing sheets keep working.
+- **New fields** on `county_map`: `BlackRate`, `HispanicRate`, `WhiteRate` (MMG 2026, %), with coverage of 1,478 / 1,860 / 3,082 counties.
+- `package_workbook.py` edits the `.twb` XML as text, so nothing else in the workbook changes. It declares any extract column the workbook doesn't know yet. Requires `tableauhyperapi` and `openpyxl` (in `requirements.txt`).
+- The rebuilt extracts keep the team's Food Need Score fields until the redesign removes them from the sheets.
+
+---
+
+## 6. Working method
 
 - **Single source of truth:** `Food_Need_Explorer_v3.twbx` in the repo root. One person edits per round and never edits in parallel.
 - **Round trip:** Claude edits the workbook (data extracts, calculated fields, parameters, colours, tooltips) → saves to the repo → Prince opens in Tableau Desktop Public Edition (saves locally), does layout work by hand, and saves → uploads screenshots to the claude.ai project → Claude re-reads the saved file from the repo before the next edit.
@@ -91,7 +119,7 @@ Checked in the repo against the raw files.
 
 ---
 
-## 6. Plan and status
+## 7. Plan and status
 
 **Section 1: Geographic overview (choropleth)**: in progress
 - [ ] Replace the Food Need Score with the MMG food insecurity rate.
@@ -103,14 +131,14 @@ Checked in the repo against the raw files.
 - [ ] Fix map framing; decide on Alaska/Hawaii insets.
 
 **Data foundation (needed before or with Section 1)**
-- [ ] Rebuild all six data sources as packaged extracts from `data/csv/` + MMG 2026 race columns, via a script in `src/`. Fixes the portability problem.
+- [x] Rebuild all six data sources as packaged extracts from `data/csv/` + MMG 2026 race columns, via scripts in `src/` (Dec 4). **Awaiting open-test in Tableau Desktop Public Edition.**
 - [ ] Remove or relabel everything derived from the Food Need Score (tiers, state rollups, quadrant, hidden need, suggested action).
 
 **Later sections** (to be redesigned): high vs. low food insecurity county characteristics, relationships between indicators, county comparison, simplified priority ranking.
 
 ---
 
-## 7. Decision log
+## 8. Decision log
 
 | Date | Decision | Reason |
 |---|---|---|
@@ -118,3 +146,5 @@ Checked in the repo against the raw files.
 | 2026-12-04 | Map the MMG food insecurity rate in five fixed bands | Transparent, defensible, readable by non-technical users |
 | 2026-12-04 | Single Population group selector, not separate age and race filters | MMG publishes no age × race estimates; separate filters would imply data that doesn't exist |
 | 2026-12-04 | Repo is the single source of truth; v2_Lingling committed as v3 baseline | Replace the Google Drive hand-offs |
+| 2026-12-04 | Rebuild every workbook data source from repo files with scripts; keep the existing field names | Reproducible and portable without breaking existing sheets |
+| 2026-12-04 | Save the county polygons to the repo as a CSV | They existed only inside a teammate's extract |
