@@ -97,7 +97,7 @@ Food_Need_Explorer_v3.twbx   Data/Extracts/*.hyper + Data/csv/*.csv (relative pa
 Food_Need_Explorer_v3.twbx   (sheets, calculations, dashboard)
 ```
 
-Migrations applied: `m002_map_population_group.py`, `m003_map_band_palette.py` (Dec 4). Changes Prince makes by hand in Tableau are saved straight into the `.twbx`, so they are not in any script; the commit history is the record of those.
+Migrations applied: `m002_map_population_group.py`, `m003_map_band_palette.py`, `m004_add_safety_net_and_bars_strips.py` (Dec 4). Changes Prince makes by hand in Tableau are saved straight into the `.twbx`, so they are not in any script; the commit history is the record of those.
 
 | Workbook data source | Extract | Built from | Rows |
 |---|---|---|---|
@@ -129,17 +129,20 @@ Migrations applied: `m002_map_population_group.py`, `m003_map_band_palette.py` (
 **Section 1: Geographic overview (choropleth)**: built Dec 4 (`src/migrations/m002_map_population_group.py`), awaiting Tableau check
 - [x] Replace the Food Need Score with the MMG food insecurity rate.
 - [x] One "Population group" parameter: Overall · Age: Children · Race/ethnicity: Black / Hispanic/Latino / White, non-Hispanic. Area and State filters combine with any group. No age × race combinations (the data does not exist).
-- [x] One shared scale, seven fixed 5-point bands: 0–10%, 10–15%, 15–20%, 20–25%, 25–30%, 30–35%, 35% or more. Palette (edit 003) runs cool/earthy to hot: deep teal, sage, sand, amber, orange, red, crimson; grey `#c4c4c4` = estimate not published. Sand (15–20%) is the lightest band, so the scale reads as diverging around the band that holds the U.S. rate (15.1%). **Status: not yet working in Tableau.** Tableau ignored the sheet-level mapping (edit 002) and, per Prince's check, also the data-source mapping (edit 003); the map shows Tableau's default category colours, so "Estimate not published" is not grey. Next step: capture Tableau's own XML for one Edit Colors assignment and copy that format. Fixed bands keep their meaning when filtering to one state or switching groups. (Supersedes the earlier five-band proposal, which saturated for Black and Hispanic rates.)
+- [x] One shared scale, seven fixed 5-point bands: 0–10%, 10–15%, 15–20%, 20–25%, 25–30%, 30–35%, 35% or more. Palette (edit 003) runs cool/earthy to hot: deep teal, sage, sand, amber, orange, red, crimson; grey `#c4c4c4` = estimate not published. Sand (15–20%) is the lightest band, so the scale reads as diverging around the band that holds the U.S. rate (15.1%). **Status: not yet working in Tableau.** Tableau ignored the sheet-level mapping (edit 002) and, per Prince's check, also the data-source mapping (edit 003); the map shows Tableau's default category colours, so "Estimate not published" is not grey. Likely cause (found Dec 4): Tableau escapes `%` in colour buckets as `\%` (its own saved XML has `<bucket>&quot;130\% limit&quot;</bucket>`), but edit 003 wrote `&quot;0–10%&quot;` unescaped. Plan: assign the colours by hand in Edit Colors, with the group set to Race/ethnicity: Black first, because Edit Colors lists only bands present under the current parameter value. Design review: grey (L* 79) is almost as light as sand (L* 83), so missing counties read as 15–20%; use `#ececec` or `#9a9a9a`. Teal (0–10%) and red (30–35%) are equally dark (L* 42), so low-rate counties draw as much attention as high ones; consider a sequential palette, e.g. `#f6e8c3 #f3c98b #eea25b #e0763a #c4492b #93241f #5c1018`. Fixed bands keep their meaning when filtering to one state or switching groups. (Supersedes the earlier five-band proposal, which saturated for Black and Hispanic rates.)
 - [x] Counties without a published estimate shown grey as "Estimate not published".
 - [x] Footnote naming the groups that are only available at state/national level (seniors, older adults, Asian, Native American, NHPI); Need Score footnote removed.
 - [x] Tooltip: county, selected group's rate (or "Estimate not published"), overall and child rates, poverty, median income.
 - [ ] Band colours: the cool-to-hot palette is designed (previewed outside Tableau, good contrast on the Overall map) but not yet applied successfully in Tableau; see the status note above.
-- [ ] Fix map framing; decide on Alaska/Hawaii insets.
+- [ ] Fix map framing; decide on Alaska/Hawaii insets. Findings (Dec 4): the Need map has a fixed (pinned) view covering only about 37.6°–53.2° N, which cuts off Texas, Florida and the Gulf Coast; reset it with the map toolbar's pin. Don't lock the zoom, or picking a state (including Alaska or Hawaii) won't refit the view. On the dashboard the map is about 1246 × 468 px and height-limited; about 650–700 px tall would fill the width. Recommended: Alaska and Hawaii insets (duplicate the sheet, filter to each state, drop the MapScope filter, float bottom-left), since some Alaska boroughs have among the highest rates; otherwise footnote that they appear only when a state is selected.
 - [ ] Other sheets still use the Need Score (Priority Ranking, state rollups, cards): handled in later sections.
 
 **Data foundation (needed before or with Section 1)**
 - [x] Rebuild all six data sources as packaged extracts from `data/csv/` + MMG 2026 race columns, via scripts in `src/` (Dec 4). **Awaiting open-test in Tableau Desktop Public Edition.**
 - [ ] Remove or relabel everything derived from the Food Need Score (tiers, state rollups, quadrant, hidden need, suggested action).
+
+**Teammate dashboards merged (Dec 4)** (`src/migrations/m004_add_safety_net_and_bars_strips.py`), awaiting Tableau check
+- [x] Copied *Safety Net – Who Is Reached* and *Priority Ranking – Bars and Strips* (12 sheets, 2 parameters, 72 profile calculated fields, 5 dashboard actions) from the team's `Project Management/Food_Need_Explorer_Combined.twbx` (not in the repo; pass its path to the script). Existing sheets and data sources unchanged; v3's default priority weights kept.
 
 **Later sections** (to be redesigned): high vs. low food insecurity county characteristics, relationships between indicators, county comparison, simplified priority ranking.
 
