@@ -9,7 +9,7 @@ connections at its own temporary folder (/var/folders/.../tableau-temp/...). The
 opens, because it reads the extracts, but it is no longer self-contained.
 
 This script copies Data/csv/*.csv from the last committed workbook (git HEAD) back into the package
-and points every text connection at Data/csv again. Nothing else in the workbook changes.
+and points every text connection at its packaged folder again. Nothing else in the workbook changes.
 """
 
 import re
@@ -34,8 +34,13 @@ def main() -> None:
         members = {n: z.read(n) for n in z.namelist()}
     name = next(n for n in members if n.endswith(".twb") and "/" not in n)
     twb = members[name].decode("utf-8")
-    files = "|".join(re.escape(Path(n).name) for n in csvs)
-    twb, count = re.subn(rf"directory='[^']*'( filename='(?:{files})')", r"directory='Data/csv'\1", twb)
+    # only the CSVs a connection still uses (edit 021 removed data sources whose CSVs are still in HEAD)
+    csvs = {n: d for n, d in csvs.items() if f"filename='{n.rsplit('/', 1)[1]}'" in twb}
+    count = 0
+    for n in csvs:  # each connection points at the folder its file is packaged in (Data/csv or Data/csv/compare)
+        folder, file = n.rsplit("/", 1)
+        twb, k = re.subn(rf"directory='[^']*'( filename='{re.escape(file)}')", rf"directory='{folder}'\1", twb)
+        count += k
     members[name] = twb.encode("utf-8")
     added = [n for n in csvs if n not in members]
     members.update(csvs)
