@@ -1,24 +1,18 @@
-# Prompt: rebuild section 06 "Compare two counties"
+# Design spec: "Compare two counties"
 
-You are helping me rebuild one section of a team Tableau dashboard. Work as an experienced Tableau developer and give me concrete step-by-step instructions in the Tableau Desktop (Public Edition 2026.3) interface. I make the changes myself and send you screenshots. Be critical: if something in this spec looks wrong once it's built, say so.
+The design for the county comparison, written in December 2026 before it was built in Tableau. It was planned as section 06 and is section 04 of the finished dashboard. Some details changed during the build, including how counties are picked and the chart layout.
 
 ## Context
 
-- **Workbook:** `Food_Need_Explorer_v3.twbx` in the repo `princemarfo/food_insecurity_project` (branch `main`).
+- **Workbook:** `Food_Need_Explorer_v3.twbx` in the repo root.
 - **Dashboard:** "Food Need Explorer". It is a fixed 1300 × 6800 px dashboard for policymakers, community leaders and donors (non-technical readers).
 - **Section 06**, titled "Look closer. Compare two counties.", is the last section. Users pick County A and County B and compare them.
-- **The current section has problems:**
+- **Problems with the earlier version:**
   - County A gets population and health charts but County B doesn't.
   - Text cards repeat the bar charts.
   - Six charts with two bars each, all in the same blue.
   - No national reference point.
-  - A "Food Need Score" we are removing because it is an undocumented composite.
-
-## Before you start
-
-1. Pull the latest `main`. Confirm with Prince that nobody else is editing the workbook. A `.twbx` cannot be merged, so only one person edits at a time.
-2. Change **only section 06** and the sheets it uses. Other teammates handle other sections.
-3. When finished, save the workbook as a packaged workbook (.twbx), commit with a message describing what changed, push, and tell Prince.
+  - A "Food Need Score" to be removed because it is an undocumented composite.
 
 ## Inputs (all in the repo)
 
@@ -135,13 +129,12 @@ Keep the confidence intervals. They show readers when a difference between two c
 
   You can delete those sheets once nothing else uses them; check other dashboards first.
 - Keep the selectors' default pair (Tompkins County, NY vs Greene County, AL).
-- The section will probably need a different height. Adjust the dashboard height or the section spacing as needed, and say what you changed.
+- The section will probably need a different height. Adjust the dashboard height or the section spacing as needed.
 
-## Done when
+## Acceptance checks
 
-- [ ] All five charts update when County A or County B changes, with A and B in their colours throughout.
-- [ ] Choosing the same county for A and B doesn't break anything.
-- [ ] Choosing a county with missing estimates (e.g. any Texas county for housing insecurity, or a county with few Black residents) shows "not published" / "not available" rather than blanks or zeros.
-- [ ] "Doña Ana County, NM" selects correctly.
-- [ ] No "Food Need Score" remains in section 06.
-- [ ] Send Prince screenshots of each chart for the default pair and for one other pair.
+- All five charts update when County A or County B changes, with A and B in their colours throughout.
+- Choosing the same county for A and B doesn't break anything.
+- Choosing a county with missing estimates (e.g. any Texas county for housing insecurity, or a county with few Black residents) shows "not published" / "not available" rather than blanks or zeros.
+- "Doña Ana County, NM" selects correctly.
+- No "Food Need Score" remains in section 06.

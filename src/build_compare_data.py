@@ -19,6 +19,7 @@ Percentiles: share of counties with a lower value (ties averaged), oriented so t
 (for median household income, lower income = higher percentile).
 """
 
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +29,14 @@ ROOT = Path(__file__).resolve().parents[1]
 CSV = ROOT / "data" / "csv"
 OUT = CSV / "compare"
 MMG_2026 = ROOT / "data" / "food_insecurity" / "MMG2026_2024_Data_To_Share.xlsx"
+
+if not MMG_2026.exists():
+    sys.exit(
+        f"Missing file: {MMG_2026.relative_to(ROOT)}\n"
+        "Feeding America shares the Map the Meal Gap data by request, so it is not in this repo.\n"
+        "Request it at https://www.feedingamerica.org/research/map-the-meal-gap/by-county\n"
+        "and save the 2026 release (2024 data) at the path above, keeping the file name."
+    )
 
 
 def read(name: str) -> pd.DataFrame:

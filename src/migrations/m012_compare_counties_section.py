@@ -3,7 +3,7 @@
 Run from the repo root after m011 (needs tableauhyperapi, see requirements.txt):
     python src/migrations/m012_compare_counties_section.py
 
-Spec: docs/prompts/section06_compare_counties.md (the prompt calls it section 06; on the v3 page it is
+Spec: docs/design/county_comparison_spec.md (planned as section 06; on the v3 page it is
 section 04 since edit 007). Mockups: docs/mockups/section06/. Only this section changes.
 
 1. Data. The six CSVs in data/csv/compare/ are packaged at Data/csv/compare/ and added as text-file

@@ -227,3 +227,6 @@ __marimo__/
 
 # Tableau autosave/recovery files
 *.twbr
+
+# Feeding America Map the Meal Gap files (distributed by request; see README)
+data/food_insecurity/

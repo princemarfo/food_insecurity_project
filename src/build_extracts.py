@@ -3,7 +3,7 @@
 Run from the repo root:
     python src/build_extracts.py
 
-Inputs (all in the repo):
+Inputs (in the repo, except the Feeding America file, which is available by request; see README):
     data/csv/County_Profile.csv        team-wrangled 2024 county snapshot
     data/csv/County_Trend.csv          team-wrangled county x year, 2020-2024
     data/csv/Health_Social_Needs.csv   team-wrangled CDC PLACES 2025 release (long)
@@ -30,6 +30,7 @@ The health, population and trend tables (build_health/build_population/build_tre
 021 removed the sheets and data sources that used them.
 """
 
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -118,6 +119,13 @@ def build_profile(profile: pd.DataFrame) -> pd.DataFrame:
 
 
 def load_mmg_race() -> pd.DataFrame:
+    if not MMG_2026.exists():
+        sys.exit(
+            f"Missing file: {MMG_2026.relative_to(ROOT)}\n"
+            "Feeding America shares the Map the Meal Gap data by request, so it is not in this repo.\n"
+            "Request it at https://www.feedingamerica.org/research/map-the-meal-gap/by-county\n"
+            "and save the 2026 release (2024 data) at the path above, keeping the file name."
+        )
     mmg = pd.read_excel(MMG_2026, sheet_name="County")
     out = pd.DataFrame({"FIPS": mmg["FIPS"].astype(int).astype(str).str.zfill(5)})
     for field, col in MMG_RACE_FIELDS.items():
