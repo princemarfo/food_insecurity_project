@@ -3,3 +3,4 @@ matplotlib==3.11.2
 numpy==2.5.4
 tableauhyperapi==0.0.27579
 openpyxl==3.1.5
+shapely==2.2.0

@@ -29,9 +29,6 @@ TWB_NAME = "Food_Need_Explorer_v3.twb"
 # datasource name in the .twb -> (extract file built by build_extracts.py, source CSVs)
 DATASOURCES = {
     "county_map": ("county_map.hyper", ["Explorer_County_Map.csv"]),
-    "health": ("health.hyper", ["Explorer_Health.csv"]),
-    "population": ("population.hyper", ["Explorer_Population.csv"]),
-    "trend": ("trend.hyper", ["Explorer_Trend.csv"]),
     "profile": ("profile.hyper", ["Explorer_Profile.csv", "State_Summary.csv"]),
 }
 
@@ -166,10 +163,18 @@ def main() -> None:
     tmp = WORKBOOK.with_suffix(".tmp")
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(TWB_NAME, (twb.replace("\n", "\r\n") if crlf else twb).encode("utf-8"))
+        written = {TWB_NAME}
         for ds, (hyper, csvs) in DATASOURCES.items():
             z.write(BUILD / hyper, f"Data/Extracts/{hyper}")
+            written.add(f"Data/Extracts/{hyper}")
             for csv in csvs:
                 z.write(BUILD / csv, f"Data/csv/{csv}")
+                written.add(f"Data/csv/{csv}")
+        # keep every other packaged file (the compare extracts and CSVs, ...)
+        with zipfile.ZipFile(backup) as old:
+            for n in old.namelist():
+                if n not in written and n != twb_member:
+                    z.writestr(n, old.read(n))
     tmp.replace(WORKBOOK)
     backup.unlink()
     with zipfile.ZipFile(WORKBOOK) as z:

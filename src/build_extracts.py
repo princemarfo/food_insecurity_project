@@ -13,19 +13,28 @@ Inputs (all in the repo):
     data/food_insecurity/MMG2026_2024_Data_To_Share.xlsx  race/ethnicity rates
 
 Outputs (build/tableau/, not committed; packaged into the .twbx):
-    Explorer_County_Map.csv + county_map.hyper
-    Explorer_Health.csv     + health.hyper
-    Explorer_Population.csv + population.hyper
-    Explorer_Trend.csv      + trend.hyper
+    Explorer_County_Map.csv + county_map.hyper  (county polygons + state outline lines)
     Explorer_Profile.csv + State_Summary.csv + profile.hyper (two-table extract)
 
 Field names match the names the workbook's sheets already use (FoodRate, NeedScore, ...),
 so existing sheets keep working. New fields are listed in NEW_MAP_FIELDS.
+
+The county map also carries the state outlines drawn as white lines on the Need map (edit 022): each state is
+the union of its county polygons, so its edges sit exactly on the county edges. Those rows have Layer = "State".
+The Need map draws both layers from the same Latitude/Longitude (a dual-axis map needs the same field twice), so
+each layer has its own ring and path fields: PolyRing/PolyPath (county rows only) for the county polygons and
+LineRing/LinePath/LineState (state rows only) for the outline lines. In each layer the other layer's rows have
+no ring or path, collapse into one point and draw nothing.
+
+The health, population and trend tables (build_health/build_population/build_trend) are no longer built: edit
+021 removed the sheets and data sources that used them.
 """
 
 from pathlib import Path
 
 import pandas as pd
+from shapely.geometry import Polygon
+from shapely.ops import unary_union
 from tableauhyperapi import (
     Connection,
     CreateMode,
@@ -123,7 +132,34 @@ def build_county_map(profile_ex: pd.DataFrame, race: pd.DataFrame) -> pd.DataFra
     df = poly.merge(attrs, on="FIPS", how="left", validate="many_to_one")
     cols = ["FIPS", "State", "Area", "CountyLabel", "NeedScore", "FoodRate", "ChildRate", "Income", "PovertyRate",
             "RingID", "VertexOrder", "Latitude", "Longitude"] + NEW_MAP_FIELDS
-    return df[cols].sort_values(["FIPS", "RingID", "VertexOrder"]).reset_index(drop=True)
+    counties = df[cols].sort_values(["FIPS", "RingID", "VertexOrder"]).reset_index(drop=True)
+    counties["Layer"] = "County"
+    counties["PolyRing"], counties["PolyPath"] = counties["RingID"], counties["VertexOrder"]
+    states = build_state_outlines(poly, attrs.set_index("FIPS")["State"])
+    states["LineRing"], states["LinePath"], states["LineState"] = states["RingID"], states["VertexOrder"], states["State"]
+    out = pd.concat([counties, states], ignore_index=True)
+    for c in ("PolyPath", "LinePath"):
+        out[c] = out[c].astype("Int64")
+    return out
+
+
+def build_state_outlines(poly: pd.DataFrame, state_of_fips: pd.Series) -> pd.DataFrame:
+    """One closed line per state part: the union of the state's county polygons (outer edges only)."""
+    poly = poly.assign(st=poly["FIPS"].str[:2])
+    rows = []
+    for st, g in poly.groupby("st"):
+        parts = []
+        for _, ring in g.groupby("RingID"):
+            ring = ring.sort_values("VertexOrder")
+            pg = Polygon(list(zip(ring["Longitude"], ring["Latitude"])))
+            parts.append(pg if pg.is_valid else pg.buffer(0))
+        union = unary_union(parts)
+        name = state_of_fips[g["FIPS"].iloc[0]]
+        for k, part in enumerate([union] if union.geom_type == "Polygon" else list(union.geoms)):
+            for i, (lon, lat) in enumerate(part.exterior.coords):  # closed: last point repeats the first
+                rows.append({"State": name, "RingID": f"ST{st}-{k}", "VertexOrder": i,
+                             "Latitude": round(lat, 6), "Longitude": round(lon, 6), "Layer": "State"})
+    return pd.DataFrame(rows)
 
 
 def build_trend(trend: pd.DataFrame, profile_ex: pd.DataFrame) -> pd.DataFrame:
@@ -201,9 +237,6 @@ def main() -> None:
 
     tables = {
         "county_map": ("Explorer_County_Map.csv", build_county_map(profile_ex, race)),
-        "health": ("Explorer_Health.csv", build_health(read_csv("Health_Social_Needs.csv"), profile_ex)),
-        "population": ("Explorer_Population.csv", build_population(read_csv("Population_Breakdown.csv"), profile_ex)),
-        "trend": ("Explorer_Trend.csv", build_trend(read_csv("County_Trend.csv"), profile_ex)),
     }
     for name, (csv_name, df) in tables.items():
         for c in ("VertexOrder", "Year", "SortOrder"):
